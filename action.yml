@@ -1,5 +1,5 @@
 name: SwarmTrace AI Agent & Swarm Forensics
-description: Offline token-cost flamegraph, UC Berkeley MAST failure classifier, and deterministic CI eval runner for Claude Code, Codex, and OpenTelemetry agent traces.
+description: Offline token-cost flamegraph, MAST failure diagnostics, and JUnit CI evals for Claude Code, Codex, and OTel traces.
 branding:
   icon: activity
   color: blue

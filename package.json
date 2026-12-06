@@ -1,6 +1,6 @@
 {
   "name": "swarmtrace-cli",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-dependency AI agent and multi-agent swarm trace forensics, token-cost flamegraph, MAST failure classifier, and deterministic CI eval runner.",
   "type": "module",
   "license": "MIT",
