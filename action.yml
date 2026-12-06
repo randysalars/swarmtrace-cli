@@ -1,0 +1,112 @@
+name: SwarmTrace AI Agent & Swarm Forensics
+description: Offline token-cost flamegraph, UC Berkeley MAST failure classifier, and deterministic CI eval runner for Claude Code, Codex, and OpenTelemetry agent traces.
+branding:
+  icon: activity
+  color: blue
+
+inputs:
+  trace-file:
+    description: Path to the JSONL or JSON agent trace file to analyze or evaluate.
+    required: true
+  rules-file:
+    description: Optional path to a swarmtrace.eval.json file to run deterministic CI assertions.
+    required: false
+    default: ''
+  fail-on:
+    description: Minimum severity that fails analysis (critical, high, medium, low, none).
+    required: false
+    default: high
+  html-file:
+    description: Optional path to write a self-contained HTML5 flamegraph report.
+    required: false
+    default: ''
+  junit-file:
+    description: Optional path to write JUnit XML eval results when rules-file is provided.
+    required: false
+    default: ''
+  github-summary:
+    description: Append Markdown forensics scorecard to GITHUB_STEP_SUMMARY (true or false).
+    required: false
+    default: 'true'
+  node-version:
+    description: Node.js version to use.
+    required: false
+    default: '22'
+
+outputs:
+  score:
+    description: Efficiency score from 0 to 100.
+    value: ${{ steps.run-swarmtrace.outputs.score }}
+  grade:
+    description: Efficiency letter grade from A to F.
+    value: ${{ steps.run-swarmtrace.outputs.grade }}
+  total-cost-usd:
+    description: Total estimated trace spend in USD.
+    value: ${{ steps.run-swarmtrace.outputs.total-cost-usd }}
+  wasted-cost-usd:
+    description: Estimated wasted spend in USD from loops, thrashing, or cache busts.
+    value: ${{ steps.run-swarmtrace.outputs.wasted-cost-usd }}
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Run SwarmTrace analysis and evals
+      id: run-swarmtrace
+      shell: bash
+      env:
+        ST_BIN: ${{ github.action_path }}/bin/swarmtrace.js
+        ST_TRACE_FILE: ${{ inputs.trace-file }}
+        ST_RULES_FILE: ${{ inputs.rules-file }}
+        ST_FAIL_ON: ${{ inputs.fail-on }}
+        ST_HTML_FILE: ${{ inputs.html-file }}
+        ST_JUNIT_FILE: ${{ inputs.junit-file }}
+        ST_GH_SUMMARY: ${{ inputs.github-summary }}
+      run: |
+        set -euo pipefail
+
+        JSON_OUT="$(mktemp)"
+        trap 'rm -f "$JSON_OUT"' EXIT
+
+        node "$ST_BIN" analyze "$ST_TRACE_FILE" --json --fail-on none > "$JSON_OUT"
+
+        node - "$JSON_OUT" <<'NODE' >> "$GITHUB_OUTPUT"
+        const fs = require('node:fs');
+        const report = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+        console.log(`score=${report.score ?? 0}`);
+        console.log(`grade=${report.grade ?? 'F'}`);
+        console.log(`total-cost-usd=${Number(report.totalCostUsd ?? 0).toFixed(4)}`);
+        console.log(`wasted-cost-usd=${Number(report.totalWastedUsd ?? 0).toFixed(4)}`);
+        NODE
+
+        if [ -n "$ST_HTML_FILE" ]; then
+          node "$ST_BIN" analyze "$ST_TRACE_FILE" --html --fail-on none > "$ST_HTML_FILE"
+        fi
+
+        ANALYZE_ARGS=("analyze" "$ST_TRACE_FILE" "--fail-on" "$ST_FAIL_ON")
+        if [ "$ST_GH_SUMMARY" = "true" ]; then
+          ANALYZE_ARGS+=("--github-summary")
+        fi
+
+        ANALYZE_EXIT=0
+        node "$ST_BIN" "${ANALYZE_ARGS[@]}" || ANALYZE_EXIT=$?
+
+        EVAL_EXIT=0
+        if [ -n "$ST_RULES_FILE" ]; then
+          if [ -n "$ST_JUNIT_FILE" ]; then
+            node "$ST_BIN" eval "$ST_TRACE_FILE" --rules "$ST_RULES_FILE" --junit > "$ST_JUNIT_FILE" || EVAL_EXIT=$?
+          else
+            node "$ST_BIN" eval "$ST_TRACE_FILE" --rules "$ST_RULES_FILE" || EVAL_EXIT=$?
+          fi
+        fi
+
+        if [ "$ANALYZE_EXIT" -ne 0 ]; then
+          exit "$ANALYZE_EXIT"
+        fi
+        if [ "$EVAL_EXIT" -ne 0 ]; then
+          exit "$EVAL_EXIT"
+        fi

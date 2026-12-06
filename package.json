@@ -1,0 +1,37 @@
+{
+  "name": "swarmtrace-cli",
+  "version": "0.1.0",
+  "description": "Zero-dependency AI agent and multi-agent swarm trace forensics, token-cost flamegraph, MAST failure classifier, and deterministic CI eval runner.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "swarmtrace": "./bin/swarmtrace.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "web",
+    "action.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "npm test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "ai-agents",
+    "swarm",
+    "observability",
+    "evals",
+    "opentelemetry",
+    "claude-code",
+    "codex",
+    "cost-analysis",
+    "cli",
+    "offline"
+  ]
+}

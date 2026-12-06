@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Run test suite
+        run: npm run check
+      - name: Prepare clean trace fixture for action smoke test
+        if: matrix.node-version == 22
+        run: |
+          cat > /tmp/clean-trace.jsonl <<'EOF'
+          {"ts":"2026-12-06T10:00:00Z","agent":"lead","role":"assistant","type":"tool_use","tool":"edit_file","args":{"path":"src/app.js"},"ok":true,"durationMs":450,"inputTokens":2000,"outputTokens":400,"cacheReadTokens":12000,"model":"claude-sonnet"}
+          {"ts":"2026-12-06T10:00:02Z","agent":"lead","role":"assistant","type":"tool_use","tool":"run_command","args":{"command":"npm test"},"ok":true,"durationMs":1200,"inputTokens":1800,"outputTokens":250,"cacheReadTokens":14000,"model":"claude-sonnet"}
+          EOF
+          node ./bin/swarmtrace.js init-eval --out /tmp/clean-eval.json --force
+      - name: Test local composite action
+        id: local-action
+        if: matrix.node-version == 22
+        uses: ./
+        with:
+          trace-file: /tmp/clean-trace.jsonl
+          rules-file: /tmp/clean-eval.json
+          fail-on: high
+          html-file: /tmp/swarmtrace-report.html
+          junit-file: /tmp/swarmtrace-junit.xml
+          github-summary: 'true'
+      - name: Verify action outputs and generated artifacts
+        if: matrix.node-version == 22
+        env:
+          OUT_SCORE: ${{ steps.local-action.outputs.score }}
+          OUT_GRADE: ${{ steps.local-action.outputs.grade }}
+        run: |
+          test "$OUT_GRADE" = "A"
+          test -s /tmp/swarmtrace-report.html
+          test -s /tmp/swarmtrace-junit.xml
+          grep -q "<!DOCTYPE html>" /tmp/swarmtrace-report.html || grep -q "<!doctype html>" /tmp/swarmtrace-report.html
+          grep -q "<testsuite" /tmp/swarmtrace-junit.xml
