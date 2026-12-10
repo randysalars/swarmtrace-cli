@@ -4,6 +4,7 @@ Zero-dependency AI agent and multi-agent swarm trace forensics, token-cost flame
 
 - **Live Zero-Upload Browser Flamegraph Workbench:** https://swarmtrace-audit.randy-232.workers.dev (`CSP: connect-src 'none'`, traces never leave your browser)
 - **Companion Agent-Ops Suite:** [AgentOps Kit Hub](https://agentops-kit.randy-232.workers.dev), [mcpcheck-cli](https://github.com/randysalars/mcpcheck-cli) ([Live](https://mcpcheck-audit.randy-232.workers.dev)), and [agentgate-cli](https://github.com/randysalars/agentgate-cli) ([Live](https://agentgate-audit.randy-232.workers.dev))
+- **Remediation & Hardening Guide:** [Trace Remediation and Sprint Guide](docs/trace-remediation-and-sprint-guide.md)
 - **Run Immediately via GitHub:** `npx git+https://github.com/randysalars/swarmtrace-cli.git analyze trace.jsonl`
 
 ## Why SwarmTrace Exists
